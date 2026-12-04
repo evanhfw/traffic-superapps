@@ -1,0 +1,11 @@
+name: "yolo_prod"
+platform: "tensorrt_plan"
+max_batch_size: 4
+default_model_filename: "model.plan"
+input [
+  { name: "images" data_type: TYPE_UINT8 dims: [ 640, 640, 3 ] }
+]
+output [
+  { name: "output0" data_type: TYPE_FP32 dims: [ 300, 6 ] }
+]
+instance_group [ { count: 1 kind: KIND_GPU gpus: [ 0 ] } ]

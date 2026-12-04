@@ -1,0 +1,184 @@
+services:
+  go-core:
+    build: ./go-core
+    restart: unless-stopped
+    mem_limit: 1g
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      DATABASE_URL: "postgres://traffic:${POSTGRES_PASSWORD}@timescaledb:5432/traffic?sslmode=disable"
+      NATS_URL: "nats://nats:4222"
+      TRITON_GRPC_ADDR: "triton-server:8001"
+      S3_ENDPOINT: "seaweedfs:8333"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY}"
+      S3_BUCKET: "cctv"
+      API_TOKEN: "${API_TOKEN}"
+      HTTP_ADDR: ":8090"
+      GOMEMLIMIT: "800MiB"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      seaweedfs:
+        condition: service_started
+      triton-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/healthz"]
+
+  triton-server:
+    image: nvcr.io/nvidia/tritonserver:26.04-py3
+    restart: unless-stopped
+    mem_limit: 3g
+    command:
+      - tritonserver
+      - --model-repository=/models
+      - --pinned-memory-pool-byte-size=268435456
+      - --cuda-memory-pool-byte-size=0:536870912
+      - --log-verbose=0
+    volumes:
+      - ./model_repository:/models:ro
+    expose:
+      - "8000"
+      - "8001"
+      - "8002"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8000/v2/models/yolo_prod/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 120s
+
+  nats:
+    image: nats:2.15.3-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - nats-data:/data
+    expose:
+      - "4222"
+      - "8222"
+
+  python-analytics:
+    build: ./python-analytics
+    restart: unless-stopped
+    mem_limit: 1g
+    environment:
+      NATS_URL: "nats://nats:4222"
+      METRICS_PORT: "9100"
+    expose:
+      - "9100"
+    depends_on:
+      nats:
+        condition: service_started
+      go-core:
+        condition: service_healthy
+
+  timescaledb:
+    image: timescale/timescaledb:2.32.2-pg16
+    restart: unless-stopped
+    mem_limit: 2g
+    command:
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - timescaledb.telemetry_level=off
+    ports:
+      - "127.0.0.1:5432:5432"
+    environment:
+      POSTGRES_DB: "traffic"
+      POSTGRES_USER: "traffic"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      GRAFANA_RO_PASSWORD: "${GRAFANA_RO_PASSWORD}"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./deploy/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traffic"]
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.55
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-metricsPort=9327", "-master.volumeSizeLimitMB=1024", "-volume.max=0"]
+    volumes:
+      - seaweed-data:/data
+      - ./deploy/seaweedfs:/etc/seaweedfs:ro
+    expose:
+      - "8333"
+      - "9327"
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    restart: unless-stopped
+    mem_limit: 512m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD}"
+      GRAFANA_RO_PASSWORD: "${GRAFANA_RO_PASSWORD}"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+
+  nats-exporter:
+    image: natsio/prometheus-nats-exporter:0.20.3
+    restart: unless-stopped
+    mem_limit: 64m
+    command: ["-varz", "-connz", "-jsz=all", "http://nats:8222"]
+    expose:
+      - "7777"
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
+    restart: unless-stopped
+    mem_limit: 64m
+    environment:
+      DATA_SOURCE_URI: "timescaledb:5432/traffic?sslmode=disable"
+      DATA_SOURCE_USER: "grafana_ro"
+      DATA_SOURCE_PASS: "${GRAFANA_RO_PASSWORD}"
+    expose:
+      - "9187"
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      go-core:
+        condition: service_healthy
+
+volumes:
+  nats-data:
+  pg-data:
+  seaweed-data:
+  prom-data:
+  grafana-data:
