@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"os/exec"
 	"time"
 
@@ -63,8 +62,8 @@ func Decode(ctx context.Context, input []byte, fps int, lb domain.Letterbox) ([]
 	}
 	frames, readErr := SplitFrames(stdout)
 	if waitErr := cmd.Wait(); waitErr != nil {
-		log.Printf("decode: ffmpeg failed: %v: %s", waitErr, stderr.String())
-		return frames, waitErr
+		// The caller logs it, with the camera_id.
+		return frames, fmt.Errorf("decode: ffmpeg failed: %w: %s", waitErr, stderr.String())
 	}
 	return frames, readErr
 }
