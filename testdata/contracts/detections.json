@@ -1,0 +1,12 @@
+{
+  "camera_id": "0cb2c211-3639-41b9-80e5-6eb2315af128",
+  "frame_seq": 1042,
+  "timestamp": "2026-12-04T07:55:21.471Z",
+  "fps": 8,
+  "frame_w": 1280,
+  "frame_h": 720,
+  "roi_config": { "lines": [], "zones": [], "homography": null },
+  "boxes": [
+    { "x1": 0.3468, "y1": 0.3875, "x2": 0.4005, "y2": 0.5214, "conf": 0.87, "class_id": 7, "class_name": "truck" }
+  ]
+}

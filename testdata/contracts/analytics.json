@@ -1,0 +1,25 @@
+{
+  "camera_id": "0cb2c211-3639-41b9-80e5-6eb2315af128",
+  "window_start": "2026-12-04T07:55:20.000Z",
+  "counts": [
+    { "line_id": "L1", "vehicle_class": "car", "in_count": 3, "out_count": 1, "speed_sum": 102.5, "speed_n": 3 }
+  ],
+  "occupancy": [
+    { "zone_id": "Z1", "occupancy_avg": 4.2, "occupancy_max": 6 }
+  ],
+  "events": [
+    {
+      "id": "7f1c2a9e-5d0b-4c3e-9a51-2b8f6d3e1a40",
+      "time": "2026-12-04T07:55:23.346Z",
+      "frame_seq": 1057,
+      "event_type": "wrong_way",
+      "zone_id": "Z2",
+      "track_id": 19,
+      "vehicle_class": "motorcycle",
+      "speed_kmh": 28.0,
+      "dwell_seconds": null,
+      "bbox": { "x1": 0.41, "y1": 0.52, "x2": 0.46, "y2": 0.61 },
+      "metadata": { "heading_deg": 4.2, "lane_deg": 180 }
+    }
+  ]
+}

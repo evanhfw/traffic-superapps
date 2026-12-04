@@ -1,0 +1,14 @@
+[project]
+name = "export"
+version = "0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["ultralytics==8.4.226", "torch==2.15.0", "torchvision", "onnx==1.23.2", "onnxruntime==1.32.0", "onnxslim==0.1.99"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true

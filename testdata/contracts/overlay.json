@@ -1,0 +1,10 @@
+{
+  "camera_id": "0cb2c211-3639-41b9-80e5-6eb2315af128",
+  "frame_seq": 1042,
+  "timestamp": "2026-12-04T07:55:21.471Z",
+  "occupancy": { "Z1": 4, "Z2": 1 },
+  "tracks": [
+    { "track_id": 19, "x1": 0.41, "y1": 0.52, "x2": 0.46, "y2": 0.61, "conf": 0.81,
+      "class_name": "motorcycle", "speed_kmh": 28.0, "dwell_seconds": null, "alert": "wrong_way" }
+  ]
+}

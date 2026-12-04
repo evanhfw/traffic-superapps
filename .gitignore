@@ -1,0 +1,15 @@
+# secrets
+.env
+deploy/seaweedfs/s3.json
+
+# model artifacts (regenerate: make export-model / scripts/build_trt_engine.sh)
+model_repository/**/model.onnx
+**/model.plan
+scripts/export/*.pt
+scripts/export/*.onnx
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
