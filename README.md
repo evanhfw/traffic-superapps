@@ -1,5 +1,7 @@
 # traffic-superapps
 
+[![ci](https://github.com/evanhfw/traffic-superapps/actions/workflows/ci.yml/badge.svg)](https://github.com/evanhfw/traffic-superapps/actions/workflows/ci.yml)
+
 Real-time vehicle analytics on public CCTV (HLS) streams. YOLO26s runs on NVIDIA Triton
 (TensorRT FP16), ByteTrack tracks vehicles, and a live bounding-box overlay is synced to the
 video in the browser. Counts, zone occupancy and events go to TimescaleDB.
