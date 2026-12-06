@@ -6,6 +6,8 @@ Real-time vehicle analytics on public CCTV (HLS) streams. YOLO26s runs on NVIDIA
 (TensorRT FP16), ByteTrack tracks vehicles, and a live bounding-box overlay is synced to the
 video in the browser. Counts, zone occupancy and events go to TimescaleDB.
 
+![Live overlay: YOLO26s detections with ByteTrack IDs on a public Semarang CCTV stream](docs/images/overlay.png)
+
 **Highlights**
 
 * **Polyglot pipeline:** Go for ingest, decode, batching and API; Python for tracking and
