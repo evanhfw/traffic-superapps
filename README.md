@@ -1,9 +1,23 @@
 # traffic-superapps
 
-Real-time vehicle analytics on public CCTV (HLS) streams: detection with YOLO26s on
-NVIDIA Triton, tracking and counting, a live overlay in the browser, history in TimescaleDB.
-The specification is [`tech-specs.md`](tech-specs.md) (Indonesian); the current working state
-is in [`AGENTS.md`](AGENTS.md).
+Real-time vehicle analytics on public CCTV (HLS) streams. YOLO26s runs on NVIDIA Triton
+(TensorRT FP16), ByteTrack tracks vehicles, and a live bounding-box overlay is synced to the
+video in the browser. Counts, zone occupancy and events go to TimescaleDB.
+
+**Highlights**
+
+* **Polyglot pipeline:** Go for ingest, decode, batching and API; Python for tracking and
+  behavior analytics; React for the UI. Services talk over NATS and JetStream.
+* **Fast GPU inference:** TensorRT FP16 engine, batch 4 in 16.2 ms mean
+  (253 frames/s) on a GTX 1660 SUPER. Triton output verified against ONNX Runtime (9/9 boxes,
+  0.055 px max difference).
+* **Overlay synced to video:** the browser plays a Go-rewritten HLS playlist and matches each
+  overlay packet to the frame being shown, so boxes stay aligned despite player latency.
+* **Spec-driven, test-first:** one specification ([`tech-specs.md`](tech-specs.md), in
+  Indonesian) and a TDD suite with golden files (letterbox maths, Triton output, contracts).
+* **Small, locked-down images:** go-core 51 MB (distroless, static ffmpeg built from the signed
+  source), frontend 21.6 MB, no shell in the Go and Python runtimes.
+* **Observability built in:** Prometheus, Grafana, NATS, Postgres and SeaweedFS exporters.
 
 ## Status
 
@@ -16,7 +30,7 @@ is in [`AGENTS.md`](AGENTS.md).
 | 4: zones and behaviors, snapshots, hard examples | not started (the Python behaviors already run) |
 | 5: full UI and dashboards | not started |
 
-## How it works
+## Architecture
 
 ```text
 public HLS ──> go-core ──ffmpeg──> frames ──batch──> triton-server (YOLO26s, TensorRT)
@@ -66,6 +80,31 @@ hard examples, `/files`) are not implemented yet.
 
 Data tables: `cameras`, `traffic_counts`, `zone_occupancy`, `traffic_events`, and the views
 `traffic_counts_5m`, `zone_occupancy_5m`.
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Ingest and API | Go, ffmpeg 7.1.5, gRPC, WebSocket |
+| Inference | NVIDIA Triton 26.04, TensorRT, YOLO26s |
+| Analytics | Python 3.12, ByteTrack (supervision), NumPy, pytest |
+| Messaging | NATS with JetStream |
+| Storage | TimescaleDB (continuous aggregates), SeaweedFS (S3) |
+| Frontend | React, TypeScript, Vite, nginx |
+| Ops | Docker Compose, Prometheus, Grafana |
+
+## Repository layout
+
+```text
+go-core/             Go service: ingest, decode, batching, HLS proxy, WebSocket, REST, DB sink
+python-analytics/    Tracking, line counts, zones, events, 10 s windows
+frontend/            React UI and overlay matching logic
+model_repository/    Triton model config (model.onnx / model.plan are generated)
+deploy/              Postgres schema, Prometheus, Grafana, SeaweedFS config
+scripts/             ONNX export, TensorRT engine build
+testdata/            Golden files, contracts, sample stream
+docs/                Benchmarks, GPU setup
+```
 
 ## Requirements
 
@@ -119,29 +158,11 @@ Base images are pinned by digest and ffmpeg by checksum, so security updates are
 The minimal ffmpeg supports only H.264/HEVC in fMP4 or MPEG-TS; anything else needs a matching
 `--enable-*` in `go-core/Dockerfile`. There is no shell in go-core or python-analytics.
 
-## GPU on NixOS under WSL2
+## Development environment
 
-The development workstation needs this in `/etc/nixos/configuration.nix`:
+The reference workstation is NixOS on WSL2 with a GTX 1660 SUPER. The GPU passthrough
+configuration is in [`docs/nixos-wsl2-gpu.md`](docs/nixos-wsl2-gpu.md).
 
-```nix
-virtualisation.docker.enable = true;
-virtualisation.docker.extraPackages = [
-  (pkgs.runCommand "nvidia-cdi-hook-only" { } ''
-    mkdir -p $out/bin
-    ln -s ${pkgs.nvidia-container-toolkit.tools}/bin/nvidia-cdi-hook $out/bin/
-  '')
-];
-users.users.nixos.extraGroups = [ "docker" ];
-hardware.nvidia-container-toolkit = {
-  enable = true;
-  mount-nvidia-executables = false;
-  mount-nvidia-docker-1-directories = false;
-  mounts = [ { hostPath = "/usr/lib/wsl/lib/nvidia-smi"; containerPath = "/usr/bin/nvidia-smi"; } ];
-  suppressNvidiaDriverAssertion = true;
-};
-systemd.services.nvidia-container-toolkit-cdi-generator.serviceConfig.ExecStartPost =
-  pkgs.writeShellScript "cdi-add-gpu0" ''
-    f=/run/cdi/nvidia-container-toolkit.json
-    ${pkgs.jq}/bin/jq '.cdiVersion = "0.5.0" | .devices |= (. + [ (.[] | select(.name == "all") | .name = "0") ] | unique_by(.name))' $f > $f.tmp && mv $f.tmp $f
-  '';
-```
+## License
+
+[MIT](LICENSE)
